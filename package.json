@@ -1,0 +1,22 @@
+{
+  "name": "next-block-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A falling-block arcade built from the Bitcoin mempool.",
+  "engines": { "node": ">=22.14.0" },
+  "scripts": {
+    "dev": "node server/main.mjs --dev",
+    "build": "vite build && node scripts/precache.mjs",
+    "start": "node server/main.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.1"
+  }
+}
