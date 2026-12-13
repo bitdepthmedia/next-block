@@ -2207,3 +2207,63 @@ body.reduce *::after {
   min-height: 30px;
   padding-block: 4px;
 }
+.opponent-readout > span {
+  color: #a6efc7;
+}
+.opponent-readout b {
+  color: #f2f6f4;
+  font-variant-numeric: tabular-nums;
+}
+.well-readout:has(.opponent-readout:not([hidden])) .event-card {
+  display: none;
+}
+.remote-overlay {
+  background: #081117e8;
+  gap: 12px;
+  padding: 14px;
+}
+.remote-overlay h2 {
+  font: 800 italic clamp(32px, 7vw, 54px)/0.95 var(--display);
+  text-wrap: balance;
+  text-transform: uppercase;
+}
+.remote-overlay[data-result='win'] h2 {
+  color: #a6efc7;
+}
+.remote-overlay[data-result='loss'] h2 {
+  color: #ffc090;
+}
+.remote-overlay p {
+  max-width: 34ch;
+}
+.remote-overlay .remote-result {
+  color: #f2f6f4;
+  font: 600 12px/1.6 var(--mono);
+}
+.remote-invite {
+  display: flex;
+  width: min(100%, 24rem);
+}
+.remote-invite input,
+.remote-invite button {
+  border: 1px solid #6b777e;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+.remote-invite input {
+  min-width: 0;
+  flex: 1;
+  background: #111d25;
+  color: #e6edef;
+  font: 500 11px var(--mono);
+  border-radius: 4px 0 0 4px;
+}
+.remote-invite button {
+  color: #ffcd9c;
+  white-space: nowrap;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+body[data-mode='remote'] .mode-hero h1:has(+ .title-line + .mode-picker select:disabled):after {
+  display: none;
+}

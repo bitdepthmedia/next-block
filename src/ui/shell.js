@@ -19,6 +19,12 @@ export const modes = {
     description: 'Learn the controls with recorded transactions and room to recover.',
     action: 'Start practice',
   },
+  remote: {
+    title: ['2-player', 'online'],
+    label: '2-player online',
+    description: 'Play a friend on the same recorded Bitcoin market. The first player to top out loses.',
+    action: 'Create match',
+  },
 };
 const telemetry = (topic, glyph, label, id) =>
   '<button class="reading" data-info="' +
@@ -72,7 +78,8 @@ export function shell() {
       <div class="well-head">
         <div class="well-readout">
           <button id="block-event" class="event-card" hidden></button>
-          <div class="board-label"><span>${icon('blocks', 14)} Block template</span><small><span id="well-state">Preview</span>12 × 18</small></div>
+          <div id="board-label" class="board-label"><span>${icon('blocks', 14)} Block template</span><small><span id="well-state">Preview</span>12 × 18</small></div>
+          <div id="opponent-readout" class="board-label opponent-readout" hidden><span>Opponent</span><small><b id="opponent-score">0</b> pts <span aria-hidden="true">·</span> Lvl <b id="opponent-level">01</b></small></div>
         </div>
         <button class="pace-readout" data-info="difficulty" aria-labelledby="difficulty-label pace-value" aria-describedby="pace-next">
           <span><span id="difficulty-label">Difficulty</span> <b id="pace-value">1.00×</b></span>
@@ -81,6 +88,17 @@ export function shell() {
       </div>
       <div class="well-body"><div id="board" role="img" aria-label="12 by 18 falling-block playfield" aria-describedby="board-description" tabindex="0"></div><span class="sr-only" id="board-description">Preview. Start a run for an empty board.</span>
         <div id="board-overlay" class="board-overlay" hidden></div>
+        <section id="remote-overlay" class="board-overlay remote-overlay" aria-labelledby="remote-title" hidden>
+          <h2 id="remote-title" tabindex="-1">2-player online</h2>
+          <p id="remote-status"></p>
+          <p id="remote-result" class="remote-result" hidden></p>
+          <div id="remote-invite" class="remote-invite" hidden>
+            <input id="remote-link" aria-label="Invite link" readonly>
+            <button id="remote-copy" type="button">Copy link</button>
+          </div>
+          <button id="remote-action" type="button" class="primary"></button>
+          <button id="remote-exit" type="button" class="subtle">Back to modes</button>
+        </section>
       </div>
       <div class="well-foot"><i></i><span></span><i></i></div>
     </div>

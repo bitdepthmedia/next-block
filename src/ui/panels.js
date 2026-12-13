@@ -156,9 +156,7 @@ export function panels(ctx) {
       prefToggle('muted', 'Mute all sound') +
       slider('effects', 'Effects volume') +
       slider('music', 'Music volume') +
-      '<div class="button-row">' +
-      btn('simulator', 'Feed simulator') +
-      '</div>'
+      (ctx.online() ? '' : '<div class="button-row">' + btn('simulator', 'Feed simulator') + '</div>')
     );
   }
   function stats() {

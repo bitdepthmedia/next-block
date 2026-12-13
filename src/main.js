@@ -12,6 +12,8 @@ import { bindControls } from './ui/input.js';
 import { panels } from './ui/panels.js';
 import { drawTileIcon, createBoard } from './graphics/board.js';
 import { inject as injectEvent } from './simulator.js';
+import { OnlineMatch } from './remote.js';
+import { MAX_BATCH_INPUTS, PROGRESS_INTERVAL } from './remote-match.js';
 
 const $ = (id) => document.getElementById(id);
 $('app').innerHTML = shell();
@@ -77,12 +79,15 @@ let needHUD = true,
   lastHUD = 0,
   displayedRetargetCount = CONFIG.epochBlocks,
   simSpeed = 1,
-  liveCursor = 0;
+  liveCursor = 0,
+  announcedRound = '';
 const day = () => new Date().toISOString().slice(0, 10);
 const game = () => run?.timeline.game;
 const phase = () => game()?.phase ?? 'ready';
 const playing = () => phase() === 'playing';
 const activeTape = () => run?.timeline.recording ?? (mode === 'daily' ? (daily ?? practice) : practice);
+const onlinePage = document.querySelector('meta[name="next-block-remote"]')?.content;
+const online = onlinePage ? new OnlineMatch(onlinePage, getPractice, onlineChange) : null;
 
 function getPractice() {
   if (practice) return Promise.resolve(practice);
@@ -337,7 +342,8 @@ function drain() {
       }
     } else if (e.type === 'over') {
       audio.configure(false);
-      finishRun();
+      if (run.mode === 'remote') reportOnline();
+      else finishRun();
       continue;
     } else if (e.type === 'source' && sim && e.provider === 'Simulated outage')
       toast('Provider outage · recorded fallback is active.');
@@ -364,8 +370,26 @@ function drain() {
 function phaseUI() {
   const state = phase(),
     p = $('primary');
+  const remote = mode === 'remote';
+  const round = online?.view?.stage === 'playing';
+  p.hidden = remote && (!round || !online.connected || phase() === 'over');
+  $('primary-key').hidden = remote;
+  $('mode').disabled = remote && !!(online.room || online.pending);
+  $('board-label').hidden = remote && ['playing', 'finished'].includes(online.view?.stage);
+  $('opponent-readout').hidden = !$('board-label').hidden;
+  if (!remote) $('remote-overlay').hidden = true;
   p.disabled = starting;
   document.body.dataset.phase = state;
+  if (remote) {
+    $('board-overlay').hidden = true;
+    setText('primary-text', 'Forfeit match');
+    if (!p.hidden && p.dataset.glyph !== 'flag') {
+      $('primary-icon').innerHTML = icon('close', 15);
+      p.dataset.glyph = 'flag';
+    }
+    renderOnline();
+    return;
+  }
   const label = starting
     ? 'Connecting…'
     : state === 'playing'
@@ -420,6 +444,91 @@ function phaseUI() {
               ? 'Complete'
               : '',
   );
+}
+function renderOnline() {
+  const view = online.view, opponent = view?.stats[1 - view.seat];
+  const round = view?.stage === 'playing';
+  const wait = round && online.clock ? Math.ceil((online.clock.start - performance.now()) / 1000) : 0;
+  const inPlay = round && online.connected && wait <= 0 && phase() !== 'over';
+  const final = view?.stage === 'finished';
+  const mine = view?.stats[view.seat];
+  const won = final && view.result.winner === view.seat;
+  const lost = final && view.result.winner === 1 - view.seat;
+  const overlay = $('remote-overlay');
+  overlay.hidden = inPlay;
+  overlay.dataset.result = won ? 'win' : lost ? 'loss' : '';
+  if (opponent) {
+    setText('opponent-score', num(opponent.score));
+    setText('opponent-level', String(opponent.level).padStart(2, '0'));
+  }
+  if (inPlay) return;
+
+  let title = '2-player online', detail = '';
+  if (final) {
+    title = won ? 'WINNER' : lost ? 'YOU LOST' : view.result.reason === 'interrupted' ? 'Match ended' : 'Draw';
+    if (view.result.reason === 'top-out') detail = won ? 'Your opponent topped out.' : 'Your stack reached the top.';
+    else if (view.result.reason === 'disconnect') detail = won ? 'Your opponent disconnected.' : 'You disconnected.';
+    else if (view.result.reason === 'forfeit') detail = won ? 'Your opponent forfeited.' : 'You forfeited.';
+    else if (view.result.reason === 'score') detail = 'The recording ended. The higher score wins.';
+    else if (view.result.reason === 'interrupted') detail = 'The connection was interrupted.';
+    else detail = 'You finished with the same score.';
+    if (online.bothHere && !online.host) detail += ' The host can start a rematch.';
+  } else if (online.pending) detail = online.room ? 'Connecting to the room…' : 'Opening the match…';
+  else if (online.error) detail = online.error;
+  else if (round) {
+    title = wait > 0 ? 'Starting in ' + wait : 'Finishing match';
+    detail = wait > 0 ? 'Get ready to play.' : 'Waiting for the shared result.';
+  } else if (view?.stage === 'lobby') {
+    detail = online.bothHere
+      ? online.host ? 'Your opponent is ready.' : 'Waiting for the host to start.'
+      : online.host ? 'Send your invite link and wait for a friend to join.' : 'Waiting for the host to connect.';
+  } else if (!online.room) detail = online.invitation ? 'You were invited to a match.' : 'Create a private room and send the invite link to a friend.';
+  setText('remote-title', title);
+  setText('remote-status', detail);
+  $('remote-result').hidden = !final;
+  if (final) setText('remote-result', num(mine.score) + ' pts (you) · ' + num(opponent.score) + ' pts (opponent)');
+  const invite = view?.stage === 'lobby' && online.host && online.connected;
+  $('remote-invite').hidden = !invite;
+  if (invite && $('remote-link').value !== online.inviteURL) {
+    $('remote-link').value = online.inviteURL;
+    setText('remote-copy', 'Copy link');
+  }
+  const action = $('remote-action');
+  const hostAction = online.host && ['lobby', 'finished'].includes(view?.stage) && online.connected;
+  action.hidden = !hostAction && !!online.room;
+  action.disabled = online.pending || (hostAction && !online.bothHere);
+  setText('remote-action', final ? 'Rematch' : hostAction ? 'Start match' : online.invitation ? 'Join match' : 'Create match');
+  $('remote-exit').hidden = round && online.connected;
+}
+function onlineChange() {
+  if (mode !== 'remote') return;
+  const view = online.view;
+  if (view?.stage === 'playing' && run?.descriptor.onlineRound !== view.round) {
+    panel.close(false);
+    changeTo({ mode: 'remote', recording: practice, seed: view.seed, onlineRound: view.round }, false);
+  }
+  const resultId = online.room + ':' + view?.round;
+  if (view?.stage === 'finished' && announcedRound !== resultId) {
+    announcedRound = resultId;
+    if (run) {
+      run.closed = true;
+      game().finish(view.result.reason);
+      payoutAnimation = null;
+      $('play').classList.remove('paying');
+      drain();
+    }
+    panel.close(false);
+    phaseUI();
+    $('remote-title').focus({ preventScroll: true });
+  }
+  needHUD = true;
+  phaseUI();
+}
+function reportOnline() {
+  if (!run || run.mode !== 'remote' || online.view?.stage !== 'playing' || performance.now() < online.clock.start) return;
+  const inputs = run.journal.slice(0, MAX_BATCH_INPUTS);
+  const tick = run.journal.length > inputs.length ? inputs.at(-1)[0] : run.timeline.tick;
+  if (online.send({ type: 'progress', round: online.view.round, tick, inputs })) run.journal.splice(0, inputs.length);
 }
 function renderTray(cards, selected) {
   const key = cards
@@ -535,7 +644,9 @@ function renderHUD() {
   );
   setText('rate', Number.isFinite(n.fastestFee) ? rate(n.fastestFee) + ' sat/vB' : '—');
   renderWallet(g, performance.now());
-  setText('level', String(g?.level ?? 1).padStart(2, '0'));
+  const result = mode === 'remote' && online.view?.stage === 'finished' ? online.view.stats[online.view.seat] : null;
+  if (result) setText('score', num(result.score));
+  setText('level', String(result?.level ?? g?.level ?? 1).padStart(2, '0'));
   setText('rows', String(g?.rows ?? 0).padStart(2, '0'));
   setText('pace-value', ((g?.pace.percent ?? 100) / 100).toFixed(2) + '×');
   const a = g?.active;
@@ -562,8 +673,10 @@ function renderHUD() {
   renderTray(cards, g?.selected ?? previewSelected);
 }
 function setMode(next) {
-  if (!modes[next]) return;
+  if (!modes[next] || (next === 'remote' && !online)) return;
+  if (mode === 'remote' && next !== 'remote') online.leave();
   mode = next;
+  document.body.dataset.mode = next;
   requestedMode = next;
   $('mode').value = next;
   $('mode-title').innerHTML = modes[next].title.map((t) => '<span>' + t + '</span>').join('');
@@ -582,6 +695,11 @@ function setMode(next) {
   if (next === 'practice') getPractice().catch(() => {});
 }
 function input(name, arg) {
+  if (mode === 'remote') {
+    if (name === 'pause' || online.view?.stage !== 'playing' || !online.connected || performance.now() < online.clock.start)
+      return;
+    advance(performance.now());
+  }
   const g = game();
   if (!g) {
     if (name === 'select' && previewCards[arg]) {
@@ -597,7 +715,7 @@ function input(name, arg) {
   }
   const before = g.phase;
   const ok = run.timeline.input(name, arg);
-  if (ok && run.id)
+  if (ok && (run.id || run.mode === 'remote'))
     run.journal.push(arg === undefined ? [run.timeline.tick, name] : [run.timeline.tick, name, arg]);
   if (before !== g.phase) audio.configure(g.phase === 'playing');
   drain();
@@ -605,7 +723,7 @@ function input(name, arg) {
   phaseUI();
 }
 function togglePause() {
-  if (!game()) return;
+  if (!game() || mode === 'remote') return;
   input('pause');
   if (playing()) $('board').focus({ preventScroll: true });
 }
@@ -637,6 +755,13 @@ function advance(now) {
   lastT = now;
   const g = game();
   if (!g || g.phase === 'over') return;
+  if (run.mode === 'remote') {
+    if (!online.connected || online.view?.stage !== 'playing') return;
+    const tick = Math.floor((now - online.clock.start) / STEP_MS);
+    while (run.timeline.tick < tick && g.phase !== 'over') run.timeline.step();
+    drain();
+    return;
+  }
   if (g.phase === 'paused' && g.effectiveMode !== 'live') {
     lag = 0;
     return;
@@ -768,6 +893,12 @@ const live = new LiveFeed((kind, e) => {
 });
 async function start(nextMode = mode, { simulator = false } = {}) {
   if (starting) return;
+  if (nextMode === 'remote') {
+    audio.unlock();
+    if (online.room) online.startRound();
+    else await online.enter();
+    return;
+  }
   starting = true;
   closeInspector();
   phaseUI();
@@ -929,6 +1060,7 @@ const panel = panels({
   backend: () => boardAPI?.backend ?? 'Initializing',
   result: () => latest,
   start: () => start(),
+  online: () => mode === 'remote',
   simulating: () => sim,
   speed: () => simSpeed,
   setSpeed: (value) => {
@@ -936,6 +1068,7 @@ const panel = panels({
     if (sim && run) run.timeline.tapeSpeed = simSpeed;
   },
   startSim: async () => {
+    if (mode === 'remote') return;
     changing = true;
     retire();
     changing = false;
@@ -1032,9 +1165,38 @@ $('tiers').innerHTML = [...TIERS]
   )
   .join('');
 $('primary').onclick = () => {
-  if (playing() || phase() === 'paused') togglePause();
+  if (mode === 'remote') online.forfeit();
+  else if (playing() || phase() === 'paused') togglePause();
   else start();
 };
+if (online) {
+  $('mode').add(new Option(modes.remote.label, 'remote'));
+  $('remote-action').onclick = () => start('remote');
+  $('remote-exit').onclick = () => {
+    clearRun();
+    setMode('live');
+    $('mode').focus();
+  };
+  $('remote-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(online.inviteURL);
+      setText('remote-copy', 'Copied');
+      speak('Invite link copied.');
+    } catch {
+      $('remote-link').select();
+      speak('Invite link selected.');
+    }
+  };
+  setInterval(() => {
+    if (mode !== 'remote' || online.view?.stage !== 'playing' || !online.connected) return;
+    advance(performance.now());
+    reportOnline();
+  }, PROGRESS_INTERVAL);
+  if (online.invitation) {
+    setMode('remote');
+    if (online.canResume) online.enter();
+  }
+}
 $('mode').onchange = (e) => {
   const next = e.target.value;
   if (run && phase() !== 'over') {

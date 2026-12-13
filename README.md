@@ -26,6 +26,7 @@ docker run --rm -p 127.0.0.1:4181:4181 -v next-block-data:/app/.local next-block
 - **Live Mining** uses a shared relay and an exact transaction-ID intersection whenever a provider supplies a full confirmation list. The game labels an estimated sweep when the provider only supplies fee information. An upstream outage preserves the board and continues in unranked recorded Practice.
 - **Daily Block** gives the UTC day a fixed ten-minute mainnet recording, a seed and a canonical deal order. It ends after its closing block. Earlier top-out also produces a result. Live standings run by UTC day and difficulty epoch. The relay verifies ranked scores by replaying the controls against its own data.
 - **Practice** plays a real recording and recovers from top-out. After one online visit to the built game, the service worker caches the assets for offline play. Practice rounds can be replayed.
+- **2-player online** is available in [BitBlock on Oora](https://oora.app/play/bitblock). Create a private room and send its invite link to a friend. Both players start on the same recording, with their own board and a live opponent score and level. A top-out or forfeit ends the match for both players. If both finish the recording, the higher wallet score wins and equal scores draw.
 
 Move with the arrow keys, rotate with Up, X or Z, and hard-drop with Space. Choose a tray slot with 1–3. C swaps with the selected slot, or press C followed by a slot number. On touchscreens, drag to move, tap to rotate, swipe down to drop and hold a tray card to swap.
 

@@ -25,7 +25,7 @@ export class Timeline {
       snapshot: initial.snapshot,
       txs: initial.txs,
       now: initial.startTime,
-      dailyTape: this.mode === 'daily' ? this.recording : undefined,
+      dailyTape: ['daily', 'remote'].includes(this.mode) ? this.recording : undefined,
       ...preferences,
     });
     this.tick = 0;
