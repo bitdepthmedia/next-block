@@ -71,6 +71,11 @@ export function shell() {
       <div class="stat-pair"><button class="stat-button" data-info="level"><span class="section-label">Level</span><strong id="level">01</strong></button><button class="stat-button" data-info="rows"><span class="section-label">Rows</span><strong id="rows">00</strong></button></div>
       <button class="fees stat-button" data-info="fees"><span class="section-label">Pending fees</span><b>${icon('bitcoin', 16)}<span id="fees">0</span><small>sats</small><small id="usd"></small></b></button>
     </div>
+    <div id="opponent-readout" class="opponent-readout" role="group" aria-labelledby="opponent-label" hidden>
+      <span id="opponent-label" class="section-label">Opponent</span>
+      <span class="opponent-metric">Score <strong id="opponent-score">0</strong></span>
+      <span class="opponent-metric">Level <strong id="opponent-level">01</strong></span>
+    </div>
     <button class="template-meter" data-info="template"><span class="meter-square" aria-hidden="true"><i id="sq-fill"></i></span><span class="meter-main"><span class="meter-line"><b>Your block</b><strong id="fill">0%</strong></span><span class="meter-track"><i id="meter-fill"></i></span></span></button>
   </section>
   <section class="well-wrap" aria-label="Game board">
@@ -78,8 +83,7 @@ export function shell() {
       <div class="well-head">
         <div class="well-readout">
           <button id="block-event" class="event-card" hidden></button>
-          <div id="board-label" class="board-label"><span>${icon('blocks', 14)} Block template</span><small><span id="well-state">Preview</span>12 × 18</small></div>
-          <div id="opponent-readout" class="board-label opponent-readout" hidden><span>Opponent</span><small><b id="opponent-score">0</b> pts <span aria-hidden="true">·</span> Lvl <b id="opponent-level">01</b></small></div>
+          <div class="board-label"><span>${icon('blocks', 14)} Block template</span><small><span id="well-state">Preview</span>12 × 18</small></div>
         </div>
         <button class="pace-readout" data-info="difficulty" aria-labelledby="difficulty-label pace-value" aria-describedby="pace-next">
           <span><span id="difficulty-label">Difficulty</span> <b id="pace-value">1.00×</b></span>

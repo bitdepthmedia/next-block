@@ -375,13 +375,13 @@ function phaseUI() {
   p.hidden = remote && (!round || !online.connected || phase() === 'over');
   $('primary-key').hidden = remote;
   $('mode').disabled = remote && !!(online.room || online.pending);
-  $('board-label').hidden = remote && ['playing', 'finished'].includes(online.view?.stage);
-  $('opponent-readout').hidden = !$('board-label').hidden;
+  $('opponent-readout').hidden = !remote || !['playing', 'finished'].includes(online.view?.stage);
   if (!remote) $('remote-overlay').hidden = true;
   p.disabled = starting;
   document.body.dataset.phase = state;
   if (remote) {
     $('board-overlay').hidden = true;
+    setText('well-state', state === 'ready' ? 'Preview' : state === 'over' ? 'Complete' : '');
     setText('primary-text', 'Forfeit match');
     if (!p.hidden && p.dataset.glyph !== 'flag') {
       $('primary-icon').innerHTML = icon('close', 15);
